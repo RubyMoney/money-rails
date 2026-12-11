@@ -10,7 +10,34 @@ module MoneyRails
       class ReadOnlyCurrencyException < MoneyRails::Error; end
       extend ActiveSupport::Concern
 
+      # Class-level hooks that need Active Record. Plain ActiveModel objects have
+      # neither `write_attribute` nor `after_save`, so they skip them.
+      module PersistenceHooks
+        private
+
+        def define_subunit_writer(mod, name, subunit_name)
+          return unless method_defined?(:write_attribute) || private_method_defined?(:write_attribute)
+
+          mod.module_eval do
+            define_method "#{subunit_name}=" do |value|
+              instance_variable_set "@#{name}_money_before_type_cast", nil
+              write_attribute(subunit_name, value)
+            end
+          end
+        end
+
+        def reset_before_type_cast_after_save(name)
+          return unless respond_to?(:after_save)
+
+          after_save do
+            instance_variable_set "@#{name}_money_before_type_cast", nil
+          end
+        end
+      end
+
       module ClassMethods
+        include PersistenceHooks
+
         MODULE_NAME = :DynamicMoneyAttributes
 
         def monetized_attributes
@@ -140,16 +167,11 @@ module MoneyRails
               define_method "#{name}=" do |value|
                 write_monetized name, subunit_name, value, validation_enabled, instance_currency_name, options
               end
-
-              if validation_enabled
-                # Ensure that the before_type_cast value is cleared when setting
-                # the subunit value directly
-                define_method "#{subunit_name}=" do |value|
-                  instance_variable_set "@#{name}_money_before_type_cast", nil
-                  write_attribute(subunit_name, value)
-                end
-              end
             end
+
+            # Ensure that the before_type_cast value is cleared when setting
+            # the subunit value directly
+            define_subunit_writer(mod, name, subunit_name) if validation_enabled
 
             # Currency getter
             define_method "currency_for_#{name}" do
@@ -160,9 +182,7 @@ module MoneyRails
 
             # Hook to ensure the reset of before_type_cast attr
             # TODO: think of a better way to avoid this
-            after_save do
-              instance_variable_set "@#{name}_money_before_type_cast", nil
-            end
+            reset_before_type_cast_after_save(name)
           end
         end
 
@@ -222,7 +242,7 @@ module MoneyRails
             result = memoized
           else
             memoized_amount = memoized.amount.to_money(attr_currency)
-            write_attribute subunit_name, memoized_amount.cents if has_attribute? subunit_name
+            write_monetized_subunit(subunit_name, memoized_amount.cents) if monetized_subunit?(subunit_name)
             # Cache the value (it may be nil)
             result = instance_variable_set("@#{name}", memoized_amount)
           end
@@ -267,9 +287,10 @@ module MoneyRails
         end
 
         # Update cents
-        if !validation_enabled
-          # We haven't defined our own subunit writer, so we can invoke
-          # the regular writer, which works with store_accessors
+        if !validation_enabled || !respond_to?(:write_attribute, true)
+          # We haven't defined our own subunit writer (or the object is not
+          # persisted by Active Record), so we can invoke the regular writer,
+          # which works with store_accessors and plain attribute writers
           public_send("#{subunit_name}=", money.try(:cents))
         elsif self.class.attribute_aliases.key?(subunit_name)
           # If the attribute is aliased, make sure we write to the original
@@ -297,6 +318,25 @@ module MoneyRails
         # Save and return the new Money object
         instance_variable_set "@#{name}", money
       end
+
+      # Whether the subunit can be rewritten with the converted amount: a stored
+      # attribute on Active Record, a plain writer on other ActiveModel objects.
+      def monetized_subunit?(subunit_name)
+        if respond_to?(:has_attribute?)
+          has_attribute?(subunit_name)
+        else
+          respond_to?("#{subunit_name}=")
+        end
+      end
+
+      def write_monetized_subunit(subunit_name, cents)
+        if respond_to?(:write_attribute, true)
+          write_attribute(subunit_name, cents)
+        else
+          public_send("#{subunit_name}=", cents)
+        end
+      end
+      private :monetized_subunit?, :write_monetized_subunit
 
       def currency_for(_name, instance_currency_name, field_currency_name)
         if instance_currency_name.present? &&

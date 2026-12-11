@@ -14,6 +14,10 @@ module MoneyRails
   autoload :ActionViewExtension, "money-rails/helpers/action_view_extension"
 
   extend Configuration
+
+  module ActiveModel
+    autoload :Monetizable, "money-rails/active_model/monetizable"
+  end
 end
 
 # Registering the hooks here, rather than in the railtie initializer, keeps the

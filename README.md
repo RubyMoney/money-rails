@@ -198,6 +198,27 @@ monetize :price_in_a_range_cents,
   }
 ```
 
+### ActiveModel
+
+Plain Ruby objects that use `ActiveModel` (form objects, service inputs) can use `monetize` too. Include `MoneyRails::ActiveModel::Monetizable` and declare the subunit as an attribute:
+
+```ruby
+class Order
+  include ActiveModel::Model
+  include MoneyRails::ActiveModel::Monetizable
+
+  attr_accessor :price_cents
+
+  monetize :price_cents
+end
+
+order = Order.new(price: 12.34)
+order.price_cents # => 1234
+order.price       # => #<Money fractional:1234 currency:USD>
+```
+
+The options of the Active Record `monetize` macro work the same way, apart from the persistence ones: there is no `after_save` reset of the raw input, and a currency column is just another attribute of the object.
+
 ### Mongoid
 
 `Money` is available as a field type to supply during a field definition:
