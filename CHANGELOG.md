@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 3.1.0
+
 - Add `MoneyRails::ActiveModel::Monetizable` to use `monetize` in plain Ruby objects that include `ActiveModel::Model` (#721)
 - Register the Active Record and Action View integrations when the gem is required, instead of from the railtie initializer
 - Add a top-level `null` option to the `add_monetize`/`monetize` migration helpers (#775)
