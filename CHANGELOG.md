@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Document that the currency must be assigned before the amount, and the `Monetize.expect_whole_subunits` setting (#701, #708)
+
 ## 3.1.0
 
 - Add `MoneyRails::ActiveModel::Monetizable` to use `monetize` in plain Ruby objects that include `ActiveModel::Model` (#721)

@@ -411,6 +411,47 @@ t = Transaction.new(amount_cents: 2500, currency: "CAD")
 t.amount == Money.new(2500, "CAD") # true
 ```
 
+#### Assigning an amount and its currency together
+
+The amount is converted when the writer runs, using the currency that is known
+at that moment. When you assign several attributes at once, such as
+`Product.new(price: "1.000", price_currency: "JOD")` or the parameters of a
+form, assign the currency before the amount. Otherwise the amount is parsed
+with the default currency, which gives a wrong result for currencies that do
+not have two decimal places.
+
+```ruby
+Product.new(price_currency: "JOD", price: "1.000")  # currency first
+```
+
+In a controller, list the currency first in `permit`, because the order of
+the permitted parameters is the order of assignment:
+
+```ruby
+params.require(:product).permit(:price_currency, :price)
+```
+
+The same applies to `with_currency` when the lambda reads another record, as
+in `with_currency: ->(variant) { variant.product.currency }`. If the
+association is not set yet when the amount is assigned, the lambda cannot
+return the right currency and the default currency is used. Assign the
+association first, or assign the amount afterwards.
+
+#### Amounts without fractional subunits
+
+By default the parser in the `monetize` gem allows fractional subunits, so a
+single `,` or `.` in `"1,234"` can be read as a decimal mark. If your forms
+never contain fractional subunits (for example for JPY, or when users type
+`.` as a thousands separator), add this to your `money.rb` initializer:
+
+```ruby
+Monetize.expect_whole_subunits = true
+```
+
+This setting belongs to the `monetize` gem and applies to every amount parsed
+from a string. It makes the order of assignment above more important, because
+the currency decides how many decimal places the amount has.
+
 ### Configuration parameters
 
 You can handle a bunch of configuration params through `money.rb` initializer:
