@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix `preserve_user_input` redefining `nil.to_s` when a record with a validation error has no price
+
 ## 3.1.0
 
 - Add `MoneyRails::ActiveModel::Monetizable` to use `monetize` in plain Ruby objects that include `ActiveModel::Model` (#721)
