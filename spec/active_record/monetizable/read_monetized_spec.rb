@@ -70,6 +70,21 @@ if defined? ActiveRecord
           expect(product.save).to be_falsy
           expect(product.read_monetized(:price, :price_cents).to_s).to eq("14,0")
         end
+
+        it "does not change nil if there is no price" do
+          allow(nil).to receive(:define_singleton_method)
+          product.price_cents = nil
+
+          expect(product.save).to be_falsy
+          expect(product.read_monetized(:price, :price_cents)).not_to have_received(:define_singleton_method)
+        end
+
+        it "keeps the price if it was not set with the monetized attribute" do
+          product = Product.new(price_cents: 1400)
+          product.errors.add(:price, :invalid)
+
+          expect(product.read_monetized(:price, :price_cents).to_s).to eq("14.00")
+        end
       end
 
       context "with a monetized attribute that is nil" do
