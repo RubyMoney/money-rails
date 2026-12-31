@@ -324,8 +324,13 @@ if defined? ActiveRecord
               expect(transaction.valid?).to be_truthy
             end
 
-            it "does not validate with the transaction's currency symbol" do
-              transaction.amount = "$123.45"
+            it "validates with the transaction's currency symbol" do
+              transaction.amount = "$123,45"
+              expect(transaction.valid?).to be_truthy
+            end
+
+            it "does not validate with the symbol of another currency" do
+              transaction.amount = "£123,45"
               expect(transaction.valid?).to be_falsey
             end
           end

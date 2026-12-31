@@ -43,7 +43,7 @@ module MoneyRails
         end
       end
 
-      def validate_each(record, attr, _value)
+      def validate_each(record, attr, value)
         subunit_attr = record.class.monetized_attributes[attr.to_s]
         currency = record.public_send("currency_for_#{attr}")
 
@@ -64,14 +64,7 @@ module MoneyRails
         # Set this before we modify raw_value below.
         stringy = raw_value.present? && !raw_value.is_a?(Numeric) && !raw_value.is_a?(Money)
 
-        if stringy
-          # TODO: This is supporting legacy behaviour where a symbol can come from a i18n locale,
-          #       however practical implications of that are most likely non-existent
-          symbol = lookup(:symbol, currency) || currency.symbol
-
-          # remove currency symbol
-          raw_value = raw_value.to_s.gsub(symbol, "")
-        end
+        raw_value = remove_symbols(raw_value.to_s, currency, value) if stringy
 
         # Cache abs_raw_value before normalizing because it's used in
         # many places and relies on the original raw_value.
@@ -102,6 +95,20 @@ module MoneyRails
         decimal_mark = lookup(:decimal_mark, currency)
 
         Details.new(raw_value, thousands_separator, decimal_mark)
+      end
+
+      # Money#format prints the symbol of the currency, while the :i18n locale backend
+      # looks up the one of the locale, so both of them are accepted.
+      def remove_symbols(raw_value, currency, value)
+        symbol = lookup(:symbol, currency) || currency.symbol
+        # Longer symbols go first, otherwise "$" would leave the "R" of "R$" behind
+        symbols = [symbol, currency&.symbol].compact_blank.sort_by { |s| -s.length }
+        amount = raw_value.gsub(Regexp.union(symbols), "")
+
+        # Monetize reads some symbols as a part of the amount: "5K" is 5,000 in PGK
+        return amount if Monetize.parse(amount, currency) == value
+
+        raw_value.gsub(symbol, "")
       end
 
       def record_already_has_error?(record, attr, raw_value)
