@@ -298,6 +298,24 @@ if defined? ActiveRecord
         expect(product.save).to be_truthy
       end
 
+      it "passes validation with the symbol of a currency other than the locale's" do
+        transaction = Transaction.new(currency: "EUR", amount: "€1,250.50", tax: "2.50 €")
+        expect(transaction).to be_valid
+        expect(transaction.amount).to eq(Money.new(1250_50, "EUR"))
+      end
+
+      it "passes validation with a currency symbol that contains the locale's one" do
+        transaction = Transaction.new(currency: "BRL", amount: "R$1,250.50", tax: "R$ 2.50")
+        expect(transaction).to be_valid
+        expect(transaction.amount).to eq(Money.new(1250_50, "BRL"))
+      end
+
+      it "fails validation when the currency symbol is parsed as a multiplier" do
+        transaction = Transaction.new(currency: "PGK", amount: "5K", tax: "2.50")
+        expect(transaction.amount).to eq(Money.new(5000_00, "PGK"))
+        expect(transaction).not_to be_valid
+      end
+
       it "respects numericality validation when using update on money attribute" do
         expect(product.update(price: "some text")).to be_falsey
         expect(product.update(price: Money.new(320, "USD"))).to be_truthy

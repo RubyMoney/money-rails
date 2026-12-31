@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix validation rejecting amounts with the symbol of their currency (`€12.50`) when the locale uses another symbol
+
 ## 3.1.0
 
 - Add `MoneyRails::ActiveModel::Monetizable` to use `monetize` in plain Ruby objects that include `ActiveModel::Model` (#721)
