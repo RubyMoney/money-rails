@@ -48,6 +48,17 @@ describe MoneyRails::ActiveModel::Monetizable do
       expect(klass.monetized_attributes).to eq("price" => "price_cents")
     end
 
+    it "reflects on the currency attribute" do
+      with_currency_attribute = build_class do
+        attr_accessor :price_cents, :price_currency
+
+        monetize :price_cents
+      end
+
+      expect(with_currency_attribute.monetized_attributes(details: true)[:price][:currency_column]).to eq("price_currency")
+      expect(klass.monetized_attributes(details: true)[:price][:currency_column]).to be_nil
+    end
+
     it "is valid for a number and invalid for text" do
       expect(klass.new(price: "12.5")).to be_valid
 
