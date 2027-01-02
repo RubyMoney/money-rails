@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add `monetized_attributes(details: true)` to get the subunit column, currency column and `monetize` options of each monetized attribute (#722)
+
 ## 3.1.0
 
 - Add `MoneyRails::ActiveModel::Monetizable` to use `monetize` in plain Ruby objects that include `ActiveModel::Model` (#721)

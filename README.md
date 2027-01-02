@@ -198,6 +198,30 @@ monetize :price_in_a_range_cents,
   }
 ```
 
+#### Introspection
+
+`monetized_attributes` maps each money attribute to its subunit column:
+
+```ruby
+Product.monetized_attributes
+# => {"price" => "price_cents"}
+```
+
+Pass `details: true` to also get the currency column and the options given to `monetize`:
+
+```ruby
+class Transaction < ActiveRecord::Base
+  monetize :amount_cents, with_model_currency: :currency, allow_nil: true
+end
+
+Transaction.monetized_attributes(details: true)
+# => {"amount" => {"subunit_column" => "amount_cents",
+#                  "currency_column" => "currency",
+#                  "options" => {"with_model_currency" => :currency, "allow_nil" => true}}}
+```
+
+The hashes allow indifferent access. `currency_column` is `nil` when the model has no such column or public method, in which case the currency comes from `with_currency`, `register_currency` or the default currency. Both column names are the ones `monetize` uses, so they can also be methods or attribute aliases.
+
 ### ActiveModel
 
 Plain Ruby objects that use `ActiveModel` (form objects, service inputs) can use `monetize` too. Include `MoneyRails::ActiveModel::Monetizable` and declare the subunit as an attribute:

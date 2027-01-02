@@ -2,6 +2,7 @@
 
 require "active_support/concern"
 require "active_support/core_ext/array/extract_options"
+require "active_support/core_ext/object/deep_dup"
 require "active_support/deprecation/reporting"
 
 module MoneyRails
@@ -35,12 +36,45 @@ module MoneyRails
         end
       end
 
+      module Introspection
+        private
+
+        def monetized_attribute_details
+          monetization_configs.each_with_object({}.with_indifferent_access) do |(name, config), details|
+            subunit_name, currency_name, options = config
+            details[name] = {
+              subunit_column: subunit_name,
+              currency_column: (currency_name if currency_reader?(currency_name)),
+              options: options.deep_dup,
+            }
+          end
+        end
+
+        def monetization_configs
+          configs = @monetization_configs || {}
+          return configs unless superclass.respond_to?(:monetized_attributes)
+
+          configs.merge(superclass.send(:monetization_configs))
+        end
+
+        # Mirrors the `respond_to?` check in `currency_for`. Active Record may not have
+        # generated the column readers yet, so the table is consulted as well.
+        def currency_reader?(name)
+          return false if name.blank?
+
+          public_method_defined?(name) || (respond_to?(:table_exists?) && table_exists? && has_attribute?(name))
+        end
+      end
+
       module ClassMethods
         include PersistenceHooks
+        include Introspection
 
         MODULE_NAME = :DynamicMoneyAttributes
 
-        def monetized_attributes
+        def monetized_attributes(details: false)
+          return monetized_attribute_details if details
+
           monetized_attributes = @monetized_attributes || {}.with_indifferent_access
 
           if superclass.respond_to?(:monetized_attributes)
@@ -107,7 +141,7 @@ module MoneyRails
               nil
 
             # Create a reverse mapping of the monetized attributes
-            track_monetized_attribute name, subunit_name
+            track_monetized_attribute name, subunit_name, instance_currency_name, options
 
             # Include numericality validations if needed.
             # There are two validation options:
@@ -202,7 +236,7 @@ module MoneyRails
 
         private
 
-        def track_monetized_attribute(name, value)
+        def track_monetized_attribute(name, value, instance_currency_name, options)
           unless /\A[[:alpha:]_][[:alnum:]_]*\z/.match?(name)
             raise ArgumentError,
                   "'#{name}' is not a valid monetizable attribute name. " \
@@ -216,6 +250,7 @@ module MoneyRails
           end
 
           @monetized_attributes[name] = value
+          (@monetization_configs ||= {})[name] = [value, instance_currency_name, options]
         end
       end
 
